@@ -1,4 +1,5 @@
 import { expect, onTestFinished } from 'vitest';
+import { commands } from 'vitest/browser';
 import pixelmatch from 'pixelmatch';
 import vtkRTAnalyticSource from 'vtk.js/Sources/Filters/Sources/RTAnalyticSource';
 import vtkWebGPUDevice from 'vtk.js/Sources/Rendering/WebGPU/Device';
@@ -33,7 +34,28 @@ function getImageDataFromURI(imageDataURI) {
  * @param testName name used in assertion messages
  * @param opts if number: mismatch tolerance. if object: tolerance and pixel threshold
  */
+
+// VisualCI: save every image under test, named after its test file and test.
+const imagesInTest = new Map();
+async function saveForVisualCI(image) {
+  const { testPath, currentTestName } = expect.getState();
+  const match = /^(.*?)\/Sources\/(.*)\.js$/.exec(testPath || '');
+  if (!match || typeof image !== 'string') return;
+  const file = match[2].replace(/\/test\//, '/');
+  const test = (currentTestName || 'image')
+    .replace(/[^A-Za-z0-9._-]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+  const key = `${file}/${test}`;
+  const count = (imagesInTest.get(key) || 0) + 1;
+  if (count === 1) onTestFinished(() => imagesInTest.delete(key));
+  imagesInTest.set(key, count);
+  const name = count === 1 ? key : `${key}-${count}`;
+  const base64 = image.slice(image.indexOf(',') + 1);
+  await commands.writeFile(`${match[1]}/visualci-out/${name}.png`, base64, 'base64');
+}
+
 async function compareImages(image, baselines, testName, opts) {
+  await saveForVisualCI(image);
   // defaults
   let pixelThreshold = 0.1;
   let mismatchTolerance = 5; // percent

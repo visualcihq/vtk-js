@@ -1,0 +1,28 @@
+name: VisualCI
+on:
+  push:
+    branches: [master]
+  pull_request:
+jobs:
+  render:
+    name: Render tests (Chromium)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v6
+      - name: Setup project
+        uses: ./.github/actions/setup-node-project
+        with:
+          node-version: '22'
+      - name: Install Playwright browser
+        run: npx playwright install --with-deps chromium
+      - name: Tests
+        env:
+          TEST_BROWSER: chromium
+        run: xvfb-run --auto-servernum npm test || true
+      - name: Count renders
+        run: find visualci-out -name '*.png' | wc -l
+      - uses: DocSpring/visualci/clients/github-action@v0.2.33
+        with:
+          token: ${{ secrets.VISUALCI_TOKEN }}
+          upload: visualci-out
